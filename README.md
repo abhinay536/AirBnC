@@ -1,85 +1,332 @@
-# AirBnC - Airbnb Clone
+# AirBnC
 
-AirBnC is a modern, full-stack clone of the Airbnb web application. It replicates Airbnb's design, user experience, and core booking workflows. The platform allows users to browse and search property listings, view details, book stays for a date range, and manage their favorites.
+AirBnC is a full-stack Airbnb-style booking app built with a Next.js 14 frontend and a FastAPI backend. Users can browse stays, search by city/date/guest count, view listing details, save favorites, book reservations, leave reviews, and manage hosted properties.
 
 ## Tech Stack
 
-*   **Frontend**: Next.js 14 (App Router) with TypeScript, React 18, Tailwind CSS, and Zustand.
-*   **Backend**: Python 3 with FastAPI.
-*   **Database**: SQLite (managed with SQLAlchemy ORM).
-*   **UI Components**: `react-date-range` for professional calendar pickers, `react-hot-toast` for notifications.
-
-## Architecture Overview
-
-The application is built on a decoupled client-server architecture:
-1.  **Next.js Client (`/app`)**: Handles all user interfaces, routing, and state management. Communicates with the backend exclusively via RESTful APIs. It implements the Next.js App Router for server-side rendering (SSR) benefits where applicable, and heavily utilizes React Server Components alongside Client Components for interactive features (e.g., search modals, reservation calendars).
-2.  **FastAPI Server (`/backend`)**: A highly performant REST API serving JSON. It handles all business logic: filtering listings based on date availability and capacity, preventing overlapping bookings, and managing user relationships (reviews, favorites).
-3.  **SQLite Database**: A local, file-based relational database (`airbnb.db`).
+- Frontend: Next.js 14 App Router, React 18, TypeScript, Tailwind CSS
+- Backend: FastAPI, SQLAlchemy, Pydantic
+- Database: SQLite
+- UI helpers: `react-date-range`, `react-hot-toast`, Zustand
+- Frontend deployment target: Vercel
+- Backend deployment target: Render
 
 ## Setup Instructions
 
-### 1. Backend Setup
-Navigate to the `backend` directory and set up a Python virtual environment:
+### Requirements
+
+- Node.js 18 or newer
+- npm
+- Python 3.11
+
+### Frontend
+
+Create a local environment file in the repository root:
+
 ```bash
-cd backend
-python -m venv venv
-
-# On Windows:
-venv\Scripts\activate
-# On macOS/Linux:
-source venv/bin/activate
-
-pip install -r requirements.txt
+cp .env.example .env.local
 ```
 
-Run the FastAPI server:
-```bash
-uvicorn main:app --reload
-```
-The API will be available at `http://localhost:8000`.
+For local backend development, set:
 
-### 2. Frontend Setup
-Open a new terminal and navigate to the project root:
+```bash
+NEXT_PUBLIC_API_HOST=http://localhost:8000
+```
+
+For the deployed backend, set:
+
+```bash
+NEXT_PUBLIC_API_HOST=https://airbnc-ei0d.onrender.com
+```
+
+Install dependencies and run the Next.js app:
+
 ```bash
 npm install
 npm run dev
 ```
-The web application will be available at `http://localhost:3000`.
+
+The frontend runs at `http://localhost:3000`.
+
+### Backend
+
+From the repository root:
+
+```bash
+cd backend
+python -m venv venv
+```
+
+Activate the virtual environment:
+
+```bash
+# Windows
+venv\Scripts\activate
+
+# macOS/Linux
+source venv/bin/activate
+```
+
+Install backend dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Seed the SQLite database with realistic demo data:
+
+```bash
+python seed.py
+```
+
+Start the FastAPI server:
+
+```bash
+uvicorn main:app --reload
+```
+
+The API runs at `http://localhost:8000`.
+
+### Useful Commands
+
+```bash
+npm run build
+npm run start
+```
+
+```bash
+cd backend
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+## Demo Data
+
+`backend/seed.py` resets the local SQLite tables and creates a richer demo dataset:
+
+- 6 users, including hosts and guests
+- 10 realistic listings across cities such as Miami, New York, Aspen, Los Angeles, San Francisco, Boston, Austin, Chicago, Scottsdale, and Cannon Beach
+- Realistic listing titles, descriptions, prices, amenities, guest capacity, and remote property photos
+- Confirmed future bookings to demonstrate availability filtering
+- Reviews with calculated listing ratings
+- Favorites for multiple demo guests
+
+Demo login examples after seeding:
+
+- `guest@example.com` / `password123`
+- `mia.guest@example.com` / `password123`
+- `leo.guest@example.com` / `password123`
+
+## Architecture Overview
+
+The app uses a decoupled client-server architecture.
+
+### Frontend
+
+The Next.js app lives in `app/`. It renders the main booking experience, route pages, modals, favorites, reservations, and listing management screens. API calls are centralized through `app/services/apiService.ts`, which reads `NEXT_PUBLIC_API_HOST`.
+
+Important frontend areas:
+
+- `app/page.tsx`: home page and listing grid
+- `app/properties/[id]/page.tsx`: listing details, reviews, reservation sidebar
+- `app/myfavorites/page.tsx`: saved listings
+- `app/myreservations/page.tsx`: guest bookings and review flow
+- `app/myproperties/page.tsx`: host listing creation/deletion
+- `app/components/modals`: login, signup, search, and review modals
+
+### Backend
+
+The FastAPI app lives in `backend/`. `main.py` defines the HTTP API, `models.py` defines SQLAlchemy tables, `schemas.py` defines Pydantic request/response models, and `database.py` configures SQLite.
+
+The backend owns business logic for:
+
+- Search filters
+- Date availability
+- Overlapping booking prevention
+- Total booking price calculation
+- Favorites
+- Reviews and average listing ratings
+- Lightweight demo authentication
+
+### Deployment
+
+Vercel should build from the repository root and use:
+
+```bash
+NEXT_PUBLIC_API_HOST=https://airbnc-ei0d.onrender.com
+```
+
+Render should use the `backend` root directory:
+
+```bash
+Build Command: pip install -r requirements.txt
+Start Command: uvicorn main:app --host 0.0.0.0 --port $PORT
+```
+
+Python is pinned with `backend/.python-version`.
 
 ## Database Schema
 
-The database relies on the following core entities and relationships:
+### users
 
-*   **Users**: (`id`, `email`, `name`, `password`, `is_host`, `created_at`)
-*   **Listings**: (`id`, `title`, `description`, `location`, `city`, `country`, `price_per_night`, `bedrooms`, `beds`, `bathrooms`, `max_guests`, `amenities`, `image_url`, `host_id`, `rating`, `created_at`). *Belongs to a User (Host).*
-*   **Bookings**: (`id`, `listing_id`, `guest_id`, `check_in`, `check_out`, `total_price`, `guests`, `status`, `created_at`). *Belongs to a User and a Listing.*
-*   **Reviews**: (`id`, `listing_id`, `user_id`, `rating`, `comment`, `created_at`). *Belongs to a User and a Listing.*
-*   **Favorites**: (`id`, `user_id`, `listing_id`, `created_at`). *Many-to-many relationship mapping Users to their saved Listings.*
+- `id`: integer primary key
+- `email`: unique user email
+- `name`: display name
+- `password`: demo password value
+- `is_host`: host flag
+- `created_at`: creation timestamp
+
+Relationships:
+
+- A user can host many listings.
+- A user can make many bookings.
+- A user can write many reviews.
+- A user can save many favorites.
+
+### listings
+
+- `id`: integer primary key
+- `title`: listing title
+- `description`: listing description
+- `location`: street or neighborhood address
+- `city`: listing city
+- `country`: listing country
+- `price_per_night`: nightly price
+- `bedrooms`: bedroom count
+- `beds`: bed count
+- `bathrooms`: bathroom count
+- `max_guests`: guest capacity
+- `amenities`: comma-separated amenities
+- `image_url`: local or remote image URL
+- `host_id`: foreign key to `users.id`
+- `rating`: calculated average rating
+- `created_at`: creation timestamp
+
+Relationships:
+
+- A listing belongs to one host.
+- A listing can have many bookings, reviews, and favorites.
+
+### bookings
+
+- `id`: integer primary key
+- `listing_id`: foreign key to `listings.id`
+- `guest_id`: foreign key to `users.id`
+- `check_in`: check-in datetime
+- `check_out`: check-out datetime
+- `total_price`: calculated by the backend
+- `guests`: guest count
+- `status`: booking status, defaults to `confirmed`
+- `created_at`: creation timestamp
+
+### reviews
+
+- `id`: integer primary key
+- `listing_id`: foreign key to `listings.id`
+- `user_id`: foreign key to `users.id`
+- `rating`: integer rating
+- `comment`: review body
+- `created_at`: creation timestamp
+
+### favorites
+
+- `id`: integer primary key
+- `user_id`: foreign key to `users.id`
+- `listing_id`: foreign key to `listings.id`
+- `created_at`: creation timestamp
 
 ## API Overview
 
+Base URL:
+
+```bash
+http://localhost:8000
+```
+
+Production backend:
+
+```bash
+https://airbnc-ei0d.onrender.com
+```
+
+### Health
+
+- `GET /`: API health message
+
+### Authentication
+
+- `POST /api/auth/register/`
+  - Body: `{ "email": string, "password1": string, "password2": string, "name"?: string }`
+  - Returns: `{ access, refresh, user }`
+
+- `POST /api/auth/login/`
+  - Body: `{ "email": string, "password": string }`
+  - Returns: `{ access, refresh, user }`
+
 ### Users
-*   `POST /api/users/`: Create a new user.
-*   `GET /api/users/{id}`: Get a user profile.
-*   `GET /api/users/{id}/bookings`: Get all bookings for a user.
-*   `GET /api/users/{id}/listings`: Get all listings hosted by a user.
-*   `GET /api/users/{id}/favorites`: Get a user's wishlist/favorites.
+
+- `POST /api/users/`
+  - Body: `UserCreate`
+  - Creates a user.
+
+- `GET /api/users/`
+  - Returns all users.
+
+- `GET /api/users/{user_id}`
+  - Returns one user.
+
+- `GET /api/users/{user_id}/bookings`
+  - Returns bookings where the user is the guest.
+
+- `GET /api/users/{user_id}/listings`
+  - Returns listings where the user is the host.
+
+- `GET /api/users/{user_id}/favorites`
+  - Returns the user's saved listings.
 
 ### Listings
-*   `GET /api/listings/`: Search all listings (supports query params: `city`, `min_price`, `max_price`, `guests`, `check_in`, `check_out`). Automatically filters out properties with overlapping bookings.
-*   `POST /api/listings/`: Create a new listing.
-*   `GET /api/listings/{id}`: Get listing details.
-*   `PUT /api/listings/{id}`: Update a listing.
-*   `DELETE /api/listings/{id}`: Delete a listing.
+
+- `GET /api/listings/`
+  - Query params: `skip`, `limit`, `city`, `min_price`, `max_price`, `guests`, `check_in`, `check_out`
+  - Date filters remove listings with overlapping confirmed bookings.
+
+- `GET /api/listings/{listing_id}`
+  - Returns listing details.
+
+- `POST /api/listings/?host_id={host_id}`
+  - Body: `ListingCreate`
+  - Creates a listing for a host.
+
+- `PUT /api/listings/{listing_id}`
+  - Body: `ListingCreate`
+  - Updates a listing.
+
+- `DELETE /api/listings/{listing_id}`
+  - Deletes a listing and related child records through model cascades.
+
+- `GET /api/listings/{listing_id}/bookings`
+  - Returns bookings for one listing.
 
 ### Bookings
-*   `POST /api/bookings/`: Create a reservation. Validates that the requested dates do not overlap with any existing confirmed bookings.
 
-### Reviews & Favorites
-*   `GET /api/listings/{id}/reviews`: Get all reviews for a listing.
-*   `POST /api/reviews/`: Leave a new review. Automatically recalculates the property's average rating.
-*   `POST /api/favorites/`: Add a listing to the user's favorites.
-*   `DELETE /api/users/{user_id}/favorites/{listing_id}`: Remove a listing from favorites.
+- `POST /api/bookings/?guest_id={guest_id}`
+  - Body: `{ "listing_id": number, "check_in": ISO datetime, "check_out": ISO datetime, "guests": number }`
+  - Calculates `total_price` on the backend.
+  - Rejects overlapping confirmed bookings.
 
----
-*Developed for the SDE Fullstack Assignment.*
+### Reviews
+
+- `GET /api/listings/{listing_id}/reviews`
+  - Returns reviews for one listing.
+
+- `POST /api/reviews/?user_id={user_id}`
+  - Body: `{ "listing_id": number, "rating": number, "comment": string }`
+  - Creates a review and recalculates the listing average rating.
+
+### Favorites
+
+- `POST /api/favorites/?user_id={user_id}`
+  - Body: `{ "listing_id": number }`
+  - Adds a saved listing.
+
+- `DELETE /api/users/{user_id}/favorites/{listing_id}`
+  - Removes a saved listing.
