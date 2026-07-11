@@ -95,7 +95,10 @@ const ReservationSidebar: React.FC<ReservationSidebarProps> = ({
                 guests: parseInt(guests)
             };
 
-            const response = await apiService.post('/api/bookings/', bookingData);
+            const response = await apiService.post(
+                `/api/bookings/?guest_id=${encodeURIComponent(userId)}`,
+                bookingData
+            );
             
             if (response) {
                 router.push('/myreservations');

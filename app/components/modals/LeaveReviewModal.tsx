@@ -2,7 +2,6 @@
 
 import Modal from "./Modal";
 import { useState } from "react";
-import CustomButton from "../forms/CustomButton";
 import apiService from "@/app/services/apiService";
 import toast from "react-hot-toast";
 
@@ -23,11 +22,14 @@ const LeaveReviewModal: React.FC<LeaveReviewModalProps> = ({ isOpen, close, list
         
         setLoading(true);
         try {
-            await apiService.post('/api/reviews/', {
-                listing_id: listingId,
-                rating,
-                comment
-            }, userId);
+            await apiService.post(
+                `/api/reviews/?user_id=${encodeURIComponent(userId)}`,
+                {
+                    listing_id: listingId,
+                    rating,
+                    comment
+                }
+            );
             
             toast.success('Review submitted successfully!');
             close();

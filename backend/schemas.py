@@ -20,6 +20,32 @@ class User(UserBase):
         from_attributes = True
 
 
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class RegisterRequest(BaseModel):
+    email: str
+    password1: str
+    password2: str
+    name: Optional[str] = None
+
+
+class AuthUser(BaseModel):
+    pk: int
+    id: int
+    email: str
+    name: str
+    is_host: bool
+
+
+class AuthResponse(BaseModel):
+    access: str
+    refresh: str
+    user: AuthUser
+
+
 class ListingBase(BaseModel):
     title: str
     description: str

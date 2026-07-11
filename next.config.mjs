@@ -1,11 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     images: {
+        unoptimized: true,
         remotePatterns: [
             {
                 protocol: 'http',
-                hostname: 'localhost',
-                port: '8000',
+                hostname: '**',
+                pathname: '/**',
+            },
+            {
+                protocol: 'https',
+                hostname: '**',
                 pathname: '/**',
             }
         ],

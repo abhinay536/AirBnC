@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
+import secrets
 
 import models
 import schemas
@@ -13,8 +14,8 @@ app = FastAPI(title="AirBnC API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -31,6 +32,58 @@ def get_db():
 @app.get("/")
 def root():
     return {"message": "Airbnb Clone API"}
+
+
+def auth_response(user: models.User):
+    return {
+        "access": secrets.token_urlsafe(32),
+        "refresh": secrets.token_urlsafe(32),
+        "user": {
+            "pk": user.id,
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "is_host": user.is_host,
+        },
+    }
+
+
+def normalize_datetime(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+@app.post("/api/auth/register/", response_model=schemas.AuthResponse)
+def register_user(payload: schemas.RegisterRequest, db: Session = Depends(get_db)):
+    if payload.password1 != payload.password2:
+        raise HTTPException(status_code=400, detail={"password2": "Passwords do not match"})
+
+    db_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    if db_user:
+        raise HTTPException(status_code=400, detail={"email": "Email already registered"})
+
+    name = payload.name or payload.email.split("@")[0]
+    new_user = models.User(
+        email=payload.email,
+        name=name,
+        password=payload.password1,
+        is_host=False,
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return auth_response(new_user)
+
+
+@app.post("/api/auth/login/", response_model=schemas.AuthResponse)
+def login_user(payload: schemas.LoginRequest, db: Session = Depends(get_db)):
+    db_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    if not db_user or db_user.password != payload.password:
+        raise HTTPException(status_code=400, detail={"non_field_errors": ["Invalid email or password"]})
+
+    return auth_response(db_user)
 
 
 @app.post("/api/users/", response_model=schemas.User)
@@ -85,6 +138,8 @@ def get_listings(
         try:
             ci_date = datetime.fromisoformat(check_in.replace('Z', '+00:00'))
             co_date = datetime.fromisoformat(check_out.replace('Z', '+00:00'))
+            ci_date = normalize_datetime(ci_date)
+            co_date = normalize_datetime(co_date)
             
             # Find listings that have overlapping bookings
             overlapping_bookings = db.query(models.Booking.listing_id).filter(
@@ -152,6 +207,9 @@ def create_booking(booking: schemas.BookingCreate, guest_id: int, db: Session = 
     listing = db.query(models.Listing).filter(models.Listing.id == booking.listing_id).first()
     if not listing:
         raise HTTPException(status_code=404, detail="Listing not found")
+
+    check_in = normalize_datetime(booking.check_in)
+    check_out = normalize_datetime(booking.check_out)
     
     existing_bookings = db.query(models.Booking).filter(
         models.Booking.listing_id == booking.listing_id,
@@ -159,17 +217,20 @@ def create_booking(booking: schemas.BookingCreate, guest_id: int, db: Session = 
     ).all()
     
     for existing in existing_bookings:
-        if (booking.check_in < existing.check_out and booking.check_out > existing.check_in):
+        if (check_in < existing.check_out and check_out > existing.check_in):
             raise HTTPException(status_code=400, detail="Dates already booked")
     
-    nights = (booking.check_out - booking.check_in).days
+    nights = (check_out - check_in).days
     if nights <= 0:
         raise HTTPException(status_code=400, detail="Invalid date range")
     
     total_price = listing.price_per_night * nights
+    booking_data = booking.model_dump()
+    booking_data["check_in"] = check_in
+    booking_data["check_out"] = check_out
     
     db_booking = models.Booking(
-        **booking.model_dump(),
+        **booking_data,
         guest_id=guest_id,
         total_price=total_price
     )

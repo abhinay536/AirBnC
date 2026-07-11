@@ -19,7 +19,8 @@ const SignupModal = () => {
 
     // Submit functionality
 
-    const submitSignup = async (e: any) => {
+    const submitSignup = async () => {
+        setErrors([]);
 
         const formData = {
             email: email,
@@ -27,22 +28,16 @@ const SignupModal = () => {
             password2: password2
         };
 
-        const response = await apiService.post('/api/auth/register/', formData);
+        try {
+            const response = await apiService.post('/api/auth/register/', formData);
 
-        if (response.access) {
-            handleLogin(response.user.pk, response.access, response.refresh);
+            handleLogin(String(response.user.pk), response.access, response.refresh);
 
             signupModal.close();
 
             router.push('/');
-        } else {
-            // handle errors
-
-            const tmpErrors: string[] = Object.values(response).map((error: any) => {
-                return error;
-            });
-
-            setErrors(tmpErrors);
+        } catch (error) {
+            setErrors([error instanceof Error ? error.message : 'Unable to create account']);
         }
     }
 

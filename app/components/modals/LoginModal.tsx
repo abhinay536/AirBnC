@@ -17,28 +17,25 @@ const LoginModal = () => {
     const [password, setPassword] = useState("");
     const [errors, setErrors] = useState<string[]>(['']);
 
-    const submitLogin = async () => {
+    const submitLogin = async (e?: React.FormEvent) => {
+            e?.preventDefault();
+            setErrors([]);
+
             const formData = {
                 email: email,
                 password: password
             };
 
-            const response = await apiService.post('/api/auth/login/', formData);
+            try {
+                const response = await apiService.post('/api/auth/login/', formData);
 
-            if (response.access) {
-                handleLogin(response.user.pk, response.access, response.refresh);
+                handleLogin(String(response.user.pk), response.access, response.refresh);
     
                 loginModal.close();
     
                 router.push('/');
-            } else {
-                // handle errors
-    
-                /* const tmpErrors: string[] = Object.values(response).map((error: any) => {
-                    return error;
-                }); */
-    
-                setErrors(response.non_field_errors);
+            } catch (error) {
+                setErrors([error instanceof Error ? error.message : 'Unable to log in']);
             }
         }
     
@@ -47,7 +44,7 @@ const LoginModal = () => {
         <>
             <h2 className="mb-6 text-2xl">Welcome to AirBnC, please Log in</h2>
 
-            <form action={submitLogin} className="space-y-4">
+            <form onSubmit={submitLogin} className="space-y-4">
                 <input onChange={(e) => setEmail(e.target.value)} placeholder="Your e-mail address" type="email" className="w-full h-[54px] px-4 border border-gray-300 rounded-xl" />
                 <input onChange={(e) => setPassword(e.target.value)} placeholder="Your password" type="password" className="w-full h-[54px] px-4 border border-gray-300 rounded-xl" />
 
