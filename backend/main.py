@@ -3,11 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 from typing import List
+import os
 import secrets
 
 import models
 import schemas
 from database import engine, SessionLocal
+from seed import seed_database, should_seed_demo_data
 
 models.Base.metadata.create_all(bind=engine)
 app = FastAPI(title="AirBnC API")
@@ -19,6 +21,23 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+def demo_seed_enabled():
+    return os.getenv("DEMO_SEED_ON_START", "true").lower() in {"1", "true", "yes", "on"}
+
+
+@app.on_event("startup")
+def seed_demo_data_on_startup():
+    if not demo_seed_enabled():
+        return
+
+    db = SessionLocal()
+    try:
+        if should_seed_demo_data(db):
+            seed_database(db)
+    finally:
+        db.close()
 
 
 def get_db():

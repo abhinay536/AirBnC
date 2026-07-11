@@ -6,10 +6,21 @@ from database import SessionLocal, engine
 models.Base.metadata.create_all(bind=engine)
 
 
-db = SessionLocal()
+DEMO_LISTING_MARKER = "Oceanfront bungalow with private deck"
+DEMO_LISTING_COUNT = 10
 
 
-def reset_database():
+def should_seed_demo_data(db):
+    listing_count = db.query(models.Listing).count()
+    marker_listing = (
+        db.query(models.Listing)
+        .filter(models.Listing.title == DEMO_LISTING_MARKER)
+        .first()
+    )
+    return listing_count < DEMO_LISTING_COUNT or marker_listing is None
+
+
+def reset_database(db):
     db.query(models.Favorite).delete()
     db.query(models.Review).delete()
     db.query(models.Booking).delete()
@@ -18,8 +29,12 @@ def reset_database():
     db.commit()
 
 
-def seed_database():
-    reset_database()
+def seed_database(db=None):
+    close_db = db is None
+    if db is None:
+        db = SessionLocal()
+
+    reset_database(db)
 
     users = [
         models.User(
@@ -320,9 +335,9 @@ def seed_database():
         f"{len(reviews)} reviews, {len(favorites)} favorites."
     )
 
+    if close_db:
+        db.close()
+
 
 if __name__ == "__main__":
-    try:
-        seed_database()
-    finally:
-        db.close()
+    seed_database()

@@ -116,6 +116,8 @@ Demo login examples after seeding:
 - `mia.guest@example.com` / `password123`
 - `leo.guest@example.com` / `password123`
 
+Production data comes from the Render backend database, not from the frontend build. The FastAPI app checks for the rich demo dataset on startup and seeds it automatically when the database still has the older/smaller placeholder data. Set `DEMO_SEED_ON_START=false` in Render if you want to preserve manually entered production data instead.
+
 ## Architecture Overview
 
 The app uses a decoupled client-server architecture.
@@ -163,6 +165,8 @@ Start Command: uvicorn main:app --host 0.0.0.0 --port $PORT
 ```
 
 Python is pinned with `backend/.python-version`.
+
+For the demo deployment, leave `DEMO_SEED_ON_START` unset or set it to `true`. After pushing backend changes, redeploy the Render service so startup can refresh the SQLite demo data. Then hard refresh the Vercel site.
 
 ## Database Schema
 
